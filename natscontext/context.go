@@ -995,11 +995,12 @@ func (c *Context) Description() string { return c.config.Description }
 // Path returns the path on disk for a loaded context, empty when not saved or loaded
 func (c *Context) Path() string { return c.path }
 
-// WithJSAPIPrefix sets the prefix to use for JetStream API
+// WithJSAPIPrefix sets the prefix to use for JetStream API and clears any JetStream domain
 func WithJSAPIPrefix(p string) Option {
 	return func(s *settings) {
 		if p != "" {
 			s.JSAPIPrefix = p
+			s.JSDomain = ""
 		}
 	}
 }

@@ -109,7 +109,9 @@ func (a *AuditArchive) Connz(opts server.ConnzEventOptions) ([]*server.ServerAPI
 			if base, ok := seen[key]; ok {
 				base.Data.Conns = append(base.Data.Conns, cz.Data.Conns...)
 				base.Data.NumConns = len(base.Data.Conns)
-				base.Data.Total += cz.Data.Total
+				if cz.Data.Offset == 0 {
+					base.Data.Total += cz.Data.Total
+				}
 			} else {
 				seen[key] = cz
 				results = append(results, cz)

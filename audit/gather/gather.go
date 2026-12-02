@@ -456,6 +456,7 @@ func (g *gather) captureAccountStreams(serverInfoMap map[string]*server.ServerIn
 // Capture configured endpoints for each known account
 func (g *gather) captureAccountEndpoints(serverInfoMap map[string]*server.ServerInfo, accountIdsToServersCountMap map[string]int) error {
 	capturedCount := 0
+	connzPageLimit := 1024
 	g.log.Infof("Querying %d endpoints for %d known accounts...", len(g.cfg.AccountEndpointConfigs), len(accountIdsToServersCountMap))
 
 	for accountId, serversCount := range accountIdsToServersCountMap {
@@ -471,9 +472,16 @@ func (g *gather) captureAccountEndpoints(serverInfoMap map[string]*server.Server
 			} else {
 				subject = fmt.Sprintf("$SYS.REQ.ACCOUNT.%s.%s", accountId, endpoint.ApiSuffix)
 				opts = g.eventFilter()
+				if endpoint.ApiSuffix == "CONNZ" {
+					opts = server.ConnzEventOptions{
+						ConnzOptions:       server.ConnzOptions{Limit: connzPageLimit},
+						EventFilterOptions: g.eventFilter(),
+					}
+				}
 			}
 
 			endpointResponses := make(map[string]io.Reader, serversCount)
+			morePages := map[string]bool{}
 
 			err := serverdata.DoReqAsync(context.TODO(), opts, subject, serversCount, g.nc, g.cfg.Timeout, g.log, func(b []byte) {
 				var apiResponse server.ServerAPIResponse
@@ -511,6 +519,13 @@ func (g *gather) captureAccountEndpoints(serverInfoMap map[string]*server.Server
 				}
 
 				endpointResponses[serverId] = buff
+
+				if endpoint.ApiSuffix == "CONNZ" && !endpoint.UseServerPing {
+					var cz server.ServerAPIConnzResponse
+					if json.Unmarshal(b, &cz) == nil && cz.Data != nil && len(cz.Data.Conns) >= connzPageLimit {
+						morePages[serverId] = true
+					}
+				}
 			})
 			if err != nil {
 				g.log.Errorf("Failed to request %s for account %s: %s", endpoint.ApiSuffix, accountId, err)
@@ -528,12 +543,58 @@ func (g *gather) captureAccountEndpoints(serverInfoMap map[string]*server.Server
 
 				capturedCount += 1
 			}
+
+			for serverId := range morePages {
+				captured, err := g.captureAccountConnzPages(serverInfoMap[serverId], accountId, endpoint.TypeTag, connzPageLimit)
+				capturedCount += captured
+				if err != nil {
+					g.log.Errorf("Failed to page CONNZ for account %s on server %s: %s", accountId, serverInfoMap[serverId].Name, err)
+				}
+			}
 		}
 	}
 
 	g.log.Infof("Captured %d endpoint responses from %d accounts", capturedCount, len(accountIdsToServersCountMap))
 
 	return nil
+}
+
+func (g *gather) captureAccountConnzPages(info *server.ServerInfo, accountId string, typeTag *archive.Tag, pageLimit int) (int, error) {
+	subject := fmt.Sprintf("$SYS.REQ.SERVER.%s.CONNZ", info.ID)
+	tags := append(g.serverTags(info), archive.TagAccount(accountId), typeTag)
+	captured := 0
+
+	for offset := pageLimit; ; offset += pageLimit {
+		opts := server.ConnzEventOptions{ConnzOptions: server.ConnzOptions{Account: accountId, Offset: offset, Limit: pageLimit}}
+		responses, err := serverdata.DoReq(context.TODO(), opts, subject, 1, g.nc, g.cfg.Timeout, g.log)
+		if err != nil {
+			return captured, err
+		}
+		if len(responses) != 1 {
+			return captured, fmt.Errorf("no response for offset %d", offset)
+		}
+
+		var cz server.ServerAPIConnzResponse
+		if err := json.Unmarshal(responses[0], &cz); err != nil {
+			return captured, err
+		}
+		if cz.Error != nil {
+			return captured, fmt.Errorf("(%d) %s", cz.Error.ErrCode, cz.Error.Description)
+		}
+
+		buff := new(bytes.Buffer)
+		if err := json.Indent(buff, responses[0], "", "  "); err != nil {
+			return captured, err
+		}
+		if err := g.aw.AddRaw(buff, "json", tags...); err != nil {
+			return captured, err
+		}
+		captured++
+
+		if cz.Data == nil || len(cz.Data.Conns) < pageLimit {
+			return captured, nil
+		}
+	}
 }
 
 func (g *gather) serverTags(info *server.ServerInfo) []*archive.Tag {

@@ -235,6 +235,9 @@ func (a *AuditArchive) Healthz(opts zmonitor.HealthzOptionsV1, filter server.Eve
 	if opts.JSServerOnly {
 		fields = append(fields, "js-server-only")
 	}
+	if opts.JSMetaOnly {
+		fields = append(fields, "js-meta-only")
+	}
 	if opts.LeafRemotesConnected {
 		fields = append(fields, "leaf-remotes-connected")
 	}

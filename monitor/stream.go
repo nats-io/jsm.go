@@ -15,6 +15,7 @@ package monitor
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/nats-io/jsm.go"
 	"github.com/nats-io/jsm.go/api"
@@ -34,6 +35,8 @@ const (
 	StreamMonitorMetaMessagesCritical = "io.nats.monitor.msgs-critical"
 	StreamMonitorMetaSubjectsWarn     = "io.nats.monitor.subjects-warn"
 	StreamMonitorMetaSubjectsCritical = "io.nats.monitor.subjects-critical"
+	StreamMonitorMetaLastMsgWarn      = "io.nats.monitor.last-msg-warn"
+	StreamMonitorMetaLastMsgCritical  = "io.nats.monitor.last-msg-critical"
 )
 
 type StreamHealthCheckF func(*jsm.Stream, *Result, CheckStreamHealthOptions, api.Logger)
@@ -64,6 +67,10 @@ type CheckStreamHealthOptions struct {
 	SubjectsWarn int `json:"subjects_warn" yaml:"subjects_warn"`
 	// SubjectsCrit is the critical level for number of subjects in the stream
 	SubjectsCrit int `json:"subjects_critical" yaml:"subjects_critical"`
+	// LastMessageWarn is the warning level for how long ago the stream last received a message (seconds)
+	LastMessageWarn float64 `json:"last_message_warn" yaml:"last_message_warn"`
+	// LastMessageCrit is the critical level for how long ago the stream last received a message (seconds)
+	LastMessageCrit float64 `json:"last_message_critical" yaml:"last_message_critical"`
 
 	Enabled      bool                 `json:"-" yaml:"-"`
 	HealthChecks []StreamHealthCheckF `json:"-" yaml:"-"`
@@ -140,6 +147,16 @@ func populateStreamHealthCheckOptions(metadata map[string]string, opts *CheckStr
 			opts.SubjectsCrit, err = strconv.Atoi(v)
 			return err
 		}},
+		{StreamMonitorMetaLastMsgWarn, func(v string) error {
+			p, err := jsm.ParseDuration(v)
+			opts.LastMessageWarn = p.Seconds()
+			return err
+		}},
+		{StreamMonitorMetaLastMsgCritical, func(v string) error {
+			p, err := jsm.ParseDuration(v)
+			opts.LastMessageCrit = p.Seconds()
+			return err
+		}},
 	}
 
 	for _, m := range parser {
@@ -158,6 +175,7 @@ func CheckStreamInfoHealth(nfo *api.StreamInfo, check *Result, opts CheckStreamH
 	streamCheckCluster(nfo, check, opts, log)
 	streamCheckMessages(nfo, check, opts, log)
 	streamCheckSubjects(nfo, check, opts, log)
+	streamCheckLastMessage(nfo, check, opts, log)
 	streamCheckSources(nfo, check, opts, log)
 	streamCheckMirror(nfo, check, opts, log)
 }
@@ -354,6 +372,44 @@ func streamCheckMessages(si *api.StreamInfo, check *Result, opts CheckStreamHeal
 	}
 
 	check.Okf("%d messages", si.State.Msgs)
+}
+
+// last_ts is the time the stream last received a message and does not move back when
+// messages are purged, deleted or expire, so this measures publishing, not what is stored
+func streamCheckLastMessage(si *api.StreamInfo, check *Result, opts CheckStreamHealthOptions, log api.Logger) {
+	if opts.LastMessageWarn <= 0 && opts.LastMessageCrit <= 0 {
+		return
+	}
+
+	if si.State.LastTime.IsZero() {
+		if opts.LastMessageCrit > 0 {
+			log.Debugf("CRITICAL: No messages")
+			check.Criticalf("No messages")
+		} else {
+			log.Debugf("WARNING: No messages")
+			check.Warnf("No messages")
+		}
+		return
+	}
+
+	// measured at the server's time for this info, so an archived info is judged as of its capture
+	now := si.TimeStamp
+	if now.IsZero() {
+		now = time.Now()
+	}
+	since := now.Sub(si.State.LastTime)
+	check.Pd(&PerfDataItem{Name: "last_message", Value: since.Seconds(), Warn: opts.LastMessageWarn, Crit: opts.LastMessageCrit, Unit: "s", Help: "Seconds since the stream last received a message"})
+
+	switch {
+	case opts.LastMessageCrit > 0 && since >= secondsToDuration(opts.LastMessageCrit):
+		log.Debugf("CRITICAL: Last message %v", si.State.LastTime.Format(time.DateTime))
+		check.Criticalf("Last message %s ago", since.Round(time.Second))
+	case opts.LastMessageWarn > 0 && since >= secondsToDuration(opts.LastMessageWarn):
+		log.Debugf("WARNING: Last message %v", si.State.LastTime.Format(time.DateTime))
+		check.Warnf("Last message %s ago", since.Round(time.Second))
+	default:
+		check.Okf("Last message %s ago", since.Round(time.Second))
+	}
 }
 
 func streamCheckCluster(si *api.StreamInfo, check *Result, opts CheckStreamHealthOptions, log api.Logger) {

@@ -81,3 +81,11 @@ func fileAccessible(f string) (bool, error) {
 func secondsToDuration(seconds float64) time.Duration {
 	return time.Duration(seconds * float64(time.Second))
 }
+
+func sinceAt(infoTime time.Time, t time.Time) time.Duration {
+	if infoTime.IsZero() {
+		return time.Since(t)
+	}
+
+	return infoTime.Sub(t)
+}

@@ -392,12 +392,7 @@ func streamCheckLastMessage(si *api.StreamInfo, check *Result, opts CheckStreamH
 		return
 	}
 
-	// measured at the server's time for this info, so an archived info is judged as of its capture
-	now := si.TimeStamp
-	if now.IsZero() {
-		now = time.Now()
-	}
-	since := now.Sub(si.State.LastTime)
+	since := sinceAt(si.TimeStamp, si.State.LastTime)
 	check.Pd(&PerfDataItem{Name: "last_message", Value: since.Seconds(), Warn: opts.LastMessageWarn, Crit: opts.LastMessageCrit, Unit: "s", Help: "Seconds since the stream last received a message"})
 
 	switch {

@@ -243,6 +243,57 @@ func TestGatherSameStreamNameInDifferentDomains(t *testing.T) {
 	}
 }
 
+func TestGatherStreamTimestamp(t *testing.T) {
+	ntfc := ntfclient.New(t, test.NTFURL())
+	t.Cleanup(func() { ntfc.Close(t) })
+
+	srv := ntfc.CreateServer(t, true)
+	t.Cleanup(func() { srv.Destroy(t) })
+
+	createStream(t, ntfc, srv.Servers[0].URL, 1, 1)
+
+	sysNC, err := nats.Connect(srv.Servers[0].URL, nats.UserInfo("system", "password"))
+	checkErr(t, err, "system connect failed")
+	defer sysNC.Close()
+
+	waitForServers(t, sysNC, 1)
+
+	archivePath := filepath.Join(t.TempDir(), "audit.zip")
+	cfg := NewCaptureConfiguration()
+	cfg.TargetPath = archivePath
+	cfg.LogLevel = api.WarnLevel
+	cfg.Include.Streams = true
+	checkErr(t, Gather(sysNC, cfg), "gather failed")
+
+	reader, err := archive.NewReader(archivePath)
+	checkErr(t, err, "open archive failed")
+	defer reader.Close()
+
+	streams := reader.AccountStreams("USERS1")
+	if len(streams) != 1 {
+		t.Fatalf("expected 1 stream, got %v", streams)
+	}
+
+	var infos []*api.StreamInfo
+	for _, serverName := range reader.StreamServerNames("USERS1", streams[0]) {
+		err = archive.ForEachStreamArtifact(reader, "USERS1", streams[0], serverName, archive.TagStreamInfo(), func(si *api.StreamInfo) error {
+			infos = append(infos, si)
+			return nil
+		})
+		checkErr(t, err, "read stream info failed")
+	}
+
+	if len(infos) != 1 {
+		t.Fatalf("expected 1 stream info, got %d", len(infos))
+	}
+	if infos[0].State.LastTime.IsZero() {
+		t.Fatal("expected a last message time")
+	}
+	if infos[0].TimeStamp.Before(infos[0].State.LastTime) {
+		t.Fatalf("expected ts %v to not be before last_ts %v", infos[0].TimeStamp, infos[0].State.LastTime)
+	}
+}
+
 func TestGatherSameClusterNameInDifferentSites(t *testing.T) {
 	ntfc := ntfclient.New(t, test.NTFURL())
 	t.Cleanup(func() { ntfc.Close(t) })

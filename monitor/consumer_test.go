@@ -103,6 +103,26 @@ func TestConsumer_checkLastAck(t *testing.T) {
 		requireEmpty(t, check.Criticals)
 		requireLen(t, check.OKs, 1)
 	})
+
+	t.Run("Should measure from the time the info was captured", func(t *testing.T) {
+		check, ci := setup()
+		last := time.Now().Add(-48 * time.Hour)
+		ci.AckFloor.Last = &last
+		ci.TimeStamp = last.Add(2 * time.Hour)
+		consumerCheckLastAck(ci, check, CheckConsumerHealthOptions{
+			LastAckCritical: 3600,
+		}, api.NewDiscardLogger())
+		requireElement(t, check.Criticals, "Last ack 2h0m0s ago")
+
+		check, ci = setup()
+		ci.AckFloor.Last = &last
+		ci.TimeStamp = last.Add(30 * time.Minute)
+		consumerCheckLastAck(ci, check, CheckConsumerHealthOptions{
+			LastAckCritical: 3600,
+		}, api.NewDiscardLogger())
+		requireEmpty(t, check.Criticals)
+		requireLen(t, check.OKs, 1)
+	})
 }
 
 func TestConsumer_checkLastDelivery(t *testing.T) {
@@ -146,6 +166,30 @@ func TestConsumer_checkLastDelivery(t *testing.T) {
 
 		consumerCheckLastDelivery(ci, check, CheckConsumerHealthOptions{
 			LastDeliveryCritical: 1,
+		}, api.NewDiscardLogger())
+
+		requireEmpty(t, check.Criticals)
+		requireLen(t, check.OKs, 1)
+	})
+
+	t.Run("Should measure from the time the info was captured", func(t *testing.T) {
+		check, ci := setup()
+		last := time.Now().Add(-48 * time.Hour)
+		ci.Delivered.Last = &last
+		ci.TimeStamp = last.Add(2 * time.Hour)
+
+		consumerCheckLastDelivery(ci, check, CheckConsumerHealthOptions{
+			LastDeliveryCritical: 3600,
+		}, api.NewDiscardLogger())
+
+		requireElement(t, check.Criticals, "Last delivery 2h0m0s ago")
+
+		check, ci = setup()
+		ci.Delivered.Last = &last
+		ci.TimeStamp = last.Add(30 * time.Minute)
+
+		consumerCheckLastDelivery(ci, check, CheckConsumerHealthOptions{
+			LastDeliveryCritical: 3600,
 		}, api.NewDiscardLogger())
 
 		requireEmpty(t, check.Criticals)

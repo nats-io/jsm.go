@@ -160,10 +160,10 @@ func CheckConsumerHealthWithConnection(mgr *jsm.Manager, check *Result, opts Che
 	check.Pd(&PerfDataItem{Name: "pending", Value: float64(nfo.NumPending), Help: "The number of messages that have not yet been consumed", Crit: float64(opts.UnprocessedCritical)})
 	check.Pd(&PerfDataItem{Name: "redelivered", Value: float64(nfo.NumRedelivered), Help: "The number of messages currently being redelivered", Crit: float64(opts.RedeliveryCritical)})
 	if nfo.Delivered.Last != nil {
-		check.Pd(&PerfDataItem{Name: "last_delivery", Value: time.Since(*nfo.Delivered.Last).Seconds(), Unit: "s", Help: "Seconds since the last message was delivered", Crit: opts.LastDeliveryCritical})
+		check.Pd(&PerfDataItem{Name: "last_delivery", Value: sinceAt(nfo.TimeStamp, *nfo.Delivered.Last).Seconds(), Unit: "s", Help: "Seconds since the last message was delivered", Crit: opts.LastDeliveryCritical})
 	}
 	if nfo.AckFloor.Last != nil {
-		check.Pd(&PerfDataItem{Name: "last_ack", Value: time.Since(*nfo.AckFloor.Last).Seconds(), Unit: "s", Help: "Seconds since the last message was acknowledged", Crit: opts.LastAckCritical})
+		check.Pd(&PerfDataItem{Name: "last_ack", Value: sinceAt(nfo.TimeStamp, *nfo.AckFloor.Last).Seconds(), Unit: "s", Help: "Seconds since the last message was acknowledged", Crit: opts.LastAckCritical})
 	}
 
 	CheckConsumerInfoHealth(&nfo, check, opts, log)
@@ -225,9 +225,9 @@ func consumerCheckLastAck(nfo *api.ConsumerInfo, check *Result, opts CheckConsum
 	case nfo.AckFloor.Last == nil:
 		log.Debugf("CRITICAL: No acks")
 		check.Criticalf("No acks")
-	case time.Since(*nfo.AckFloor.Last) >= secondsToDuration(opts.LastAckCritical):
-		log.Debugf("CRITICAL: Last ack %v ago", time.Since(*nfo.AckFloor.Last))
-		check.Criticalf("Last ack %v ago", time.Since(*nfo.AckFloor.Last))
+	case sinceAt(nfo.TimeStamp, *nfo.AckFloor.Last) >= secondsToDuration(opts.LastAckCritical):
+		log.Debugf("CRITICAL: Last ack %v ago", sinceAt(nfo.TimeStamp, *nfo.AckFloor.Last))
+		check.Criticalf("Last ack %v ago", sinceAt(nfo.TimeStamp, *nfo.AckFloor.Last))
 	default:
 		check.Okf("Last ack %v", nfo.AckFloor.Last)
 	}
@@ -239,9 +239,9 @@ func consumerCheckLastDelivery(nfo *api.ConsumerInfo, check *Result, opts CheckC
 	case nfo.Delivered.Last == nil:
 		log.Debugf("CRITICAL: No deliveries")
 		check.Criticalf("No deliveries")
-	case time.Since(*nfo.Delivered.Last) >= secondsToDuration(opts.LastDeliveryCritical):
+	case sinceAt(nfo.TimeStamp, *nfo.Delivered.Last) >= secondsToDuration(opts.LastDeliveryCritical):
 		log.Debugf("CRITICAL: Last delivery %v", nfo.Delivered.Last.Format(time.DateTime))
-		check.Criticalf("Last delivery %s ago", time.Since(*nfo.Delivered.Last))
+		check.Criticalf("Last delivery %s ago", sinceAt(nfo.TimeStamp, *nfo.Delivered.Last))
 	default:
 		check.Okf("Last delivery %v", nfo.Delivered.Last)
 	}

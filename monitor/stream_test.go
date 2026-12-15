@@ -137,6 +137,22 @@ func TestExtractStreamHealthCheckOptions(t *testing.T) {
 		}
 	})
 
+	t.Run("parses last message warn and critical", func(t *testing.T) {
+		opts, err := ExtractStreamHealthCheckOptions(map[string]string{
+			StreamMonitorMetaLastMsgWarn:     "10m",
+			StreamMonitorMetaLastMsgCritical: "1h",
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if opts.LastMessageWarn != 600 {
+			t.Errorf("expected LastMessageWarn=600, got %v", opts.LastMessageWarn)
+		}
+		if opts.LastMessageCrit != 3600 {
+			t.Errorf("expected LastMessageCrit=3600, got %v", opts.LastMessageCrit)
+		}
+	})
+
 	t.Run("parses subjects warn and critical", func(t *testing.T) {
 		opts, err := ExtractStreamHealthCheckOptions(map[string]string{
 			StreamMonitorMetaSubjectsWarn:     "100",
@@ -356,6 +372,68 @@ func TestStream_checkMessages(t *testing.T) {
 		requireEmpty(t, check.Criticals)
 		requireElement(t, check.Warnings, "400 messages")
 		requireEmpty(t, check.OKs)
+	})
+}
+
+func TestStream_checkLastMessage(t *testing.T) {
+	setup := func(ago time.Duration) (*Result, *api.StreamInfo) {
+		si := &api.StreamInfo{Config: api.StreamConfig{Name: "test_stream"}}
+		if ago > 0 {
+			si.State.LastTime = time.Now().Add(-ago)
+		}
+		return &Result{}, si
+	}
+	opts := CheckStreamHealthOptions{LastMessageWarn: 600, LastMessageCrit: 3600}
+
+	t.Run("Should handle no thresholds", func(t *testing.T) {
+		check, si := setup(2 * time.Hour)
+		streamCheckLastMessage(si, check, CheckStreamHealthOptions{}, api.NewDiscardLogger())
+		requireEmpty(t, check.Criticals)
+		requireEmpty(t, check.Warnings)
+		requireEmpty(t, check.OKs)
+	})
+
+	t.Run("Should handle critical situations", func(t *testing.T) {
+		check, si := setup(2 * time.Hour)
+		streamCheckLastMessage(si, check, opts, api.NewDiscardLogger())
+		requireElement(t, check.Criticals, "Last message 2h0m0s ago")
+		requireEmpty(t, check.Warnings)
+		requireEmpty(t, check.OKs)
+	})
+
+	t.Run("Should handle warning situations", func(t *testing.T) {
+		check, si := setup(30 * time.Minute)
+		streamCheckLastMessage(si, check, opts, api.NewDiscardLogger())
+		requireEmpty(t, check.Criticals)
+		requireElement(t, check.Warnings, "Last message 30m0s ago")
+		requireEmpty(t, check.OKs)
+	})
+
+	t.Run("Should handle ok situations", func(t *testing.T) {
+		check, si := setup(time.Minute)
+		streamCheckLastMessage(si, check, opts, api.NewDiscardLogger())
+		requireEmpty(t, check.Criticals)
+		requireEmpty(t, check.Warnings)
+		requireElement(t, check.OKs, "Last message 1m0s ago")
+	})
+
+	t.Run("Should measure from the time the info was captured", func(t *testing.T) {
+		check, si := setup(48 * time.Hour)
+		si.TimeStamp = si.State.LastTime.Add(30 * time.Minute)
+		streamCheckLastMessage(si, check, opts, api.NewDiscardLogger())
+		requireEmpty(t, check.Criticals)
+		requireElement(t, check.Warnings, "Last message 30m0s ago")
+	})
+
+	t.Run("Should handle a stream that never received a message", func(t *testing.T) {
+		check, si := setup(0)
+		streamCheckLastMessage(si, check, opts, api.NewDiscardLogger())
+		requireElement(t, check.Criticals, "No messages")
+
+		check, si = setup(0)
+		streamCheckLastMessage(si, check, CheckStreamHealthOptions{LastMessageWarn: 600}, api.NewDiscardLogger())
+		requireEmpty(t, check.Criticals)
+		requireElement(t, check.Warnings, "No messages")
 	})
 }
 

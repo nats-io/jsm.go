@@ -227,8 +227,14 @@ func TestEncoderRejectsShortBody(t *testing.T) {
 
 func TestDecoderRejectsNonV2(t *testing.T) {
 	cases := map[string][]byte{
-		"empty":    nil,
-		"plain s2": s2.Encode(nil, []byte("not an archive at all")),
+		"empty": nil,
+		"plain s2": func() []byte {
+			var b bytes.Buffer
+			w := s2.NewWriter(&b)
+			w.Write([]byte("not an archive at all"))
+			w.Close()
+			return b.Bytes()
+		}(),
 		"tar-ish": func() []byte {
 			var b bytes.Buffer
 			w := s2.NewWriter(&b)

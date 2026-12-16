@@ -315,7 +315,7 @@ func TestIsNatsErr(t *testing.T) {
 	}
 
 	// wrapped pointer error
-	wrappedPtr := fmt.Errorf("wrap: %w", ptrErr)
+	wrappedPtr := fmt.Errorf("wrap: %w", error(ptrErr))
 	if !IsNatsErr(wrappedPtr, 10014) {
 		t.Fatal("expected IsNatsErr to match wrapped pointer ApiError")
 	}

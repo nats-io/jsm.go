@@ -114,6 +114,10 @@
       "type": "integer",
       "description": "The amount of bytes a signal control message may be"
     },
+    "max_connect_line": {
+      "type": "integer",
+      "description": "The maximum bytes allowed for a CONNECT control line"
+    },
     "max_payload": {
       "type": "integer",
       "description": "The maximum amount of bytes a message may have as payload"
@@ -784,6 +788,10 @@
               "type": "integer",
               "maximum": 9223372036854775807,
               "minimum": -9223372036854775808
+            },
+            "default_max_consumers": {
+              "type": "integer",
+              "description": "The maximum number of consumers per stream unless set on the stream or the account (-1=unlimited)"
             }
           }
         }
@@ -957,6 +965,20 @@
         "type": "object"
       },
       "description": "The decoded claims for each trusted operator"
+    },
+    "allowed_algorithms": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The configured JWT signing algorithms in the jwt library's spelling, with ed25519 expanded to also include ed25519-nkey, unset when not configured"
+    },
+    "key_algorithms": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The algorithms of the server's key and the trusted operator keys"
     },
     "system_account": {
       "type": "string",

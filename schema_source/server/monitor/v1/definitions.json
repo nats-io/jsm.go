@@ -678,6 +678,10 @@
         "max_batch_timeout": {
           "$ref": "#/definitions/golang_duration_nanos",
           "description": "The maximum time to receive the commit message after receiving the first message of a batch"
+        },
+        "default_max_consumers": {
+          "type": "integer",
+          "description": "The maximum number of consumers per stream unless set on the stream or the account (-1=unlimited)"
         }
       }
     },

@@ -48,6 +48,7 @@ type VarzV1 struct {
 	HTTPSPort             int                      `json:"https_port"`                        // HTTPSPort is the HTTPS host monitoring connections are accepted on
 	AuthTimeout           float64                  `json:"auth_timeout"`                      // AuthTimeout is the amount of seconds connections have to complete authentication
 	MaxControlLine        int32                    `json:"max_control_line"`                  // MaxControlLine is the amount of bytes a signal control message may be
+	MaxConnectLine        int32                    `json:"max_connect_line,omitempty"`        // MaxConnectLine is the maximum bytes allowed for a CONNECT control line
 	MaxPayload            int                      `json:"max_payload"`                       // MaxPayload is the maximum amount of bytes a message may have as payload
 	MaxPending            int64                    `json:"max_pending"`                       // MaxPending is the maximum amount of unprocessed bytes a connection may have
 	Cluster               ClusterOptsVarzV1        `json:"cluster,omitempty"`                 // Cluster is the Cluster state
@@ -92,6 +93,8 @@ type VarzV1 struct {
 	FeatureFlags          map[string]bool          `json:"feature_flags,omitempty"`           // FeatureFlags is the feature flags enabled/disabled in configuration
 	TrustedOperatorsJwt   []string                 `json:"trusted_operators_jwt,omitempty"`   // TrustedOperatorsJwt is the JWTs for all trusted operators
 	TrustedOperatorsClaim []*jwt.OperatorClaims    `json:"trusted_operators_claim,omitempty"` // TrustedOperatorsClaim is the decoded claims for each trusted operator
+	AllowedAlgorithms     []string                 `json:"allowed_algorithms,omitempty"`      // AllowedAlgorithms is the configured JWT signing algorithms in the jwt library's spelling, with ed25519 expanded to also include ed25519-nkey, unset when not configured
+	KeyAlgorithms         []string                 `json:"key_algorithms,omitempty"`          // KeyAlgorithms is the algorithms of the server's key and the trusted operator keys
 	SystemAccount         string                   `json:"system_account,omitempty"`          // SystemAccount is the name of the System account
 	PinnedAccountFail     uint64                   `json:"pinned_account_fails,omitempty"`    // PinnedAccountFail is how often user logon fails due to the issuer account not being pinned.
 	OCSPResponseCache     *OCSPResponseCacheVarzV1 `json:"ocsp_peer_cache,omitempty"`         // OCSPResponseCache is the state of the OCSP cache

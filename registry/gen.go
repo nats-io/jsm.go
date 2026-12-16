@@ -268,6 +268,8 @@ func serverAdvisorySchemas() schemas {
 func zMonitorSchemas() schemas {
 	s := schemas{
 		&schema{P: "server/monitor/v1/varz.json", St: "zmonitor.VarzV1"},
+		&schema{P: "server/monitor/v1/healthz_options.json", St: "zmonitor.HealthzOptionsV1"},
+		&schema{P: "server/monitor/v1/health_status.json", St: "zmonitor.HealthStatusV1"},
 	}
 
 	return populateSchemas(s)

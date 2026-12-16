@@ -261,6 +261,8 @@ type JetStreamAPIStatsV1 struct {
 }
 
 // HealthzOptionsV1 are the options for a health check
+//
+// NATS Schema Type io.nats.server.monitor.v1.healthz_options
 type HealthzOptionsV1 struct {
 	JSEnabledOnly        bool   `json:"js-enabled-only,omitempty"`
 	JSServerOnly         bool   `json:"js-server-only,omitempty"` // JSServerOnly skips the stream and consumer checks
@@ -274,6 +276,8 @@ type HealthzOptionsV1 struct {
 }
 
 // HealthStatusV1 is the result of a health check
+//
+// NATS Schema Type io.nats.server.monitor.v1.health_status
 type HealthStatusV1 struct {
 	Status     string           `json:"status"`
 	StatusCode int              `json:"status_code,omitempty"`

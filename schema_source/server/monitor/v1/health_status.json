@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://nats.io/schemas/definitions.json",
+  "title": "io.nats.server.monitor.v1.health_status",
+  "description": "NATS Server HEALTHZ Monitoring output",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "description": "The health of the server, ok when healthy, unavailable or error otherwise"
+    },
+    "status_code": {
+      "type": "integer",
+      "description": "The HTTP status code matching the status"
+    },
+    "error": {
+      "type": "string",
+      "description": "The first problem found when details were not requested"
+    },
+    "errors": {
+      "type": "array",
+      "description": "All the problems found when details were requested",
+      "items": {
+        "$ref": "definitions.json#/definitions/healthz_error_v1"
+      }
+    }
+  }
+}

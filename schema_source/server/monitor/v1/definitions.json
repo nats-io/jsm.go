@@ -806,6 +806,39 @@
           "description": "How many Leafnodes were slow consumers"
         }
       }
+    },
+    "healthz_error_v1": {
+      "type": "object",
+      "description": "A single problem found by a health check",
+      "properties": {
+        "type": {
+          "description": "The area the problem was found in",
+          "enum": [
+            "CONNECTION",
+            "BAD_REQUEST",
+            "JETSTREAM",
+            "ACCOUNT",
+            "STREAM",
+            "CONSUMER"
+          ]
+        },
+        "account": {
+          "type": "string",
+          "description": "The account the problem was found in"
+        },
+        "stream": {
+          "type": "string",
+          "description": "The stream the problem was found in"
+        },
+        "consumer": {
+          "type": "string",
+          "description": "The consumer the problem was found in"
+        },
+        "error": {
+          "type": "string",
+          "description": "The problem found"
+        }
+      }
     }
   }
 }

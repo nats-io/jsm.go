@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://nats.io/schemas/definitions.json",
+  "title": "io.nats.server.monitor.v1.healthz_options",
+  "description": "NATS Server HEALTHZ request options",
+  "type": "object",
+  "properties": {
+    "js-enabled-only": {
+      "type": "boolean",
+      "description": "Only checks that JetStream is enabled, skipping the meta layer, stream and consumer checks"
+    },
+    "js-server-only": {
+      "type": "boolean",
+      "description": "Skips the account, stream and consumer checks"
+    },
+    "js-meta-only": {
+      "type": "boolean",
+      "description": "Only checks the JetStream meta layer, skipping the stream and consumer checks"
+    },
+    "leaf-remotes-connected": {
+      "type": "boolean",
+      "description": "Checks that every enabled solicited leafnode remote is connected"
+    },
+    "operators-valid": {
+      "type": "boolean",
+      "description": "Checks that at least one trusted operator JWT is within its validity period"
+    },
+    "account": {
+      "type": "string",
+      "description": "Limits the JetStream checks to this account"
+    },
+    "stream": {
+      "type": "string",
+      "description": "Limits the JetStream checks to this stream, requires account"
+    },
+    "consumer": {
+      "type": "string",
+      "description": "Limits the JetStream checks to this consumer, requires stream"
+    },
+    "details": {
+      "type": "boolean",
+      "description": "Reports every problem found in errors rather than the first in error"
+    }
+  }
+}

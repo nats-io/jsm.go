@@ -311,6 +311,8 @@ func jsApiSchemas() schemas {
 		&schema{P: "jetstream/api/v1/consumer_delete_response.json", St: "api.JSApiConsumerDeleteResponse", Res: "api.JSApiConsumerDeletePrefix"},
 		&schema{P: "jetstream/api/v1/consumer_evacuate_peer_request.json", St: "api.JSApiConsumerEvacuatePeerRequest", Req: "api.JSApiConsumerEvacuatePeerPrefix"},
 		&schema{P: "jetstream/api/v1/consumer_evacuate_peer_response.json", St: "api.JSApiConsumerEvacuatePeerResponse", Res: "api.JSApiConsumerEvacuatePeerPrefix"},
+		&schema{P: "jetstream/api/v1/consumer_remove_peer_request.json", St: "api.JSApiConsumerRemovePeerRequest", Req: "api.JSApiConsumerRemovePeerPrefix"},
+		&schema{P: "jetstream/api/v1/consumer_remove_peer_response.json", St: "api.JSApiConsumerRemovePeerResponse", Res: "api.JSApiConsumerRemovePeerPrefix"},
 		&schema{P: "jetstream/api/v1/consumer_getnext_request.json", St: "api.JSApiConsumerGetNextRequest", Req: "api.JSApiRequestNextPrefix"},
 		&schema{P: "jetstream/api/v1/consumer_info_request.json", St: "api.JSApiConsumerInfoRequest", Req: "api.JSApiConsumerInfoPrefix"},
 		&schema{P: "jetstream/api/v1/consumer_info_response.json", St: "api.JSApiConsumerInfoResponse", Res: "api.JSApiConsumerInfoPrefix"},

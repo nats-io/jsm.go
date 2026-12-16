@@ -873,6 +873,21 @@ func (c *Consumer) EvacuatePeer(peer string) error {
 	return nil
 }
 
+// RemoveRAFTPeer removes a peer from the consumer group indicating it will not return
+func (c *Consumer) RemoveRAFTPeer(peer string) error {
+	var resp api.JSApiConsumerRemovePeerResponse
+	err := c.mgr.jsonRequest(fmt.Sprintf(api.JSApiConsumerRemovePeerT, c.stream, c.name), api.JSApiConsumerRemovePeerRequest{Peer: peer}, &resp)
+	if err != nil {
+		return err
+	}
+
+	if !resp.Success {
+		return fmt.Errorf("unknown error while removing peer %q", peer)
+	}
+
+	return nil
+}
+
 // NextMsgRequest creates a request for a batch of messages, data or control flow messages will be sent to inbox
 func (c *Consumer) NextMsgRequest(inbox string, req *api.JSApiConsumerGetNextRequest) error {
 	return c.mgr.NextMsgRequest(c.stream, c.name, inbox, req)

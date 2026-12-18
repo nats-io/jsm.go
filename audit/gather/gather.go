@@ -210,6 +210,11 @@ type gather struct {
 	clusterIndexes map[string]int
 }
 
+type streamDetail struct {
+	server.StreamDetail
+	TimeStamp time.Time `json:"ts"`
+}
+
 func (g *gather) start() error {
 	ts := time.Now().UTC()
 
@@ -439,7 +444,7 @@ func (g *gather) captureAccountStreams(serverInfoMap map[string]*server.ServerIn
 				tags = append(tags, archive.TagClusterIndex(index))
 			}
 
-			err = g.aw.Add(streamInfo, tags...)
+			err = g.aw.Add(&streamDetail{StreamDetail: streamInfo, TimeStamp: jsInfo.Data.Now}, tags...)
 			if err != nil {
 				return fmt.Errorf("failed to add stream %s info to archive: %w", streamName, err)
 			}

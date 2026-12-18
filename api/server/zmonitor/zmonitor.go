@@ -155,6 +155,7 @@ type JSLimitOptsV1 struct {
 	MaxBatchInflightTotal     int           `json:"max_batch_inflight_total,omitempty"`      // MaxBatchInflightTotal is the maximum amount of total open batches per server
 	MaxBatchSize              int           `json:"max_batch_size,omitempty"`                // MaxBatchSize is the maximum amount of messages allowed in a batch publish to a Stream
 	MaxBatchTimeout           time.Duration `json:"max_batch_timeout,omitempty"`             // MaxBatchTimeout is the maximum time to receive the commit message after receiving the first message of a batch
+	DefaultMaxConsumers       int           `json:"default_max_consumers,omitempty"`         // DefaultMaxConsumers is the maximum number of consumers per stream unless set on the stream or the account (-1=unlimited)
 }
 
 // MetaSnapshotStatsV1 shows information about meta snapshots.
@@ -260,11 +261,14 @@ type JetStreamAPIStatsV1 struct {
 }
 
 // HealthzOptionsV1 are the options for a health check
+//
+// NATS Schema Type io.nats.server.monitor.v1.healthz_options
 type HealthzOptionsV1 struct {
 	JSEnabledOnly        bool   `json:"js-enabled-only,omitempty"`
 	JSServerOnly         bool   `json:"js-server-only,omitempty"` // JSServerOnly skips the stream and consumer checks
 	JSMetaOnly           bool   `json:"js-meta-only,omitempty"`
 	LeafRemotesConnected bool   `json:"leaf-remotes-connected,omitempty"`
+	OperatorsValid       bool   `json:"operators-valid,omitempty"`
 	Account              string `json:"account,omitempty"`
 	Stream               string `json:"stream,omitempty"`
 	Consumer             string `json:"consumer,omitempty"`
@@ -272,6 +276,8 @@ type HealthzOptionsV1 struct {
 }
 
 // HealthStatusV1 is the result of a health check
+//
+// NATS Schema Type io.nats.server.monitor.v1.health_status
 type HealthStatusV1 struct {
 	Status     string           `json:"status"`
 	StatusCode int              `json:"status_code,omitempty"`

@@ -65,6 +65,10 @@ const (
 	JSApiConsumerEvacuatePeer       = "$JS.API.CONSUMER.PEER.EVACUATE.*.*"
 	JSApiConsumerEvacuatePeerT      = "$JS.API.CONSUMER.PEER.EVACUATE.%s.%s"
 	JSApiConsumerEvacuatePeerPrefix = "$JS.API.CONSUMER.PEER.EVACUATE"
+	// JSApiConsumerRemovePeer is the endpoint to remove a peer from a single clustered consumer.
+	JSApiConsumerRemovePeer       = "$JS.API.CONSUMER.PEER.REMOVE.*.*"
+	JSApiConsumerRemovePeerT      = "$JS.API.CONSUMER.PEER.REMOVE.%s.%s"
+	JSApiConsumerRemovePeerPrefix = "$JS.API.CONSUMER.PEER.REMOVE"
 
 	JSAdvisoryConsumerMaxDeliveryExceedPre = JSAdvisoryPrefix + ".CONSUMER.MAX_DELIVERIES"
 	JSMetricConsumerAckPre                 = JSMetricPrefix + ".CONSUMER.ACK"
@@ -132,6 +136,20 @@ type JSApiConsumerEvacuatePeerRequest struct {
 // JSApiConsumerEvacuatePeerResponse is the response to a consumer evacuate peer request.
 // io.nats.jetstream.api.v1.consumer_evacuate_peer_response
 type JSApiConsumerEvacuatePeerResponse struct {
+	JSApiResponse
+	Success bool `json:"success,omitempty"`
+}
+
+// JSApiConsumerRemovePeerRequest is the required remove peer request for a single consumer.
+// io.nats.jetstream.api.v1.consumer_remove_peer_request
+type JSApiConsumerRemovePeerRequest struct {
+	// Server name or peer ID of the peer to be removed.
+	Peer string `json:"peer"`
+}
+
+// JSApiConsumerRemovePeerResponse is the response to a consumer remove peer request.
+// io.nats.jetstream.api.v1.consumer_remove_peer_response
+type JSApiConsumerRemovePeerResponse struct {
 	JSApiResponse
 	Success bool `json:"success,omitempty"`
 }

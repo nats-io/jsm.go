@@ -771,6 +771,7 @@ type StreamSourceInfo struct {
 	Name              string                   `json:"name" yaml:"name"`
 	External          *ExternalStream          `json:"external,omitempty" yaml:"external"`
 	Lag               uint64                   `json:"lag" yaml:"lag"`
+	Seq               uint64                   `json:"seq,omitempty" yaml:"seq"`
 	Active            time.Duration            `json:"active" yaml:"active"`
 	Error             *ApiError                `json:"error,omitempty" yaml:"error"`
 	FilterSubject     string                   `json:"filter_subject,omitempty" yaml:"filter_subject"`

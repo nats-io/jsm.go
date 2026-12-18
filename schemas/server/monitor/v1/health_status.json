@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://nats.io/schemas/definitions.json",
+  "title": "io.nats.server.monitor.v1.health_status",
+  "description": "NATS Server HEALTHZ Monitoring output",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "description": "The health of the server, ok when healthy, unavailable or error otherwise"
+    },
+    "status_code": {
+      "type": "integer",
+      "description": "The HTTP status code matching the status"
+    },
+    "error": {
+      "type": "string",
+      "description": "The first problem found when details were not requested"
+    },
+    "errors": {
+      "type": "array",
+      "description": "All the problems found when details were requested",
+      "items": {
+        "type": "object",
+        "description": "A single problem found by a health check",
+        "properties": {
+          "type": {
+            "description": "The area the problem was found in",
+            "enum": [
+              "CONNECTION",
+              "BAD_REQUEST",
+              "JETSTREAM",
+              "ACCOUNT",
+              "STREAM",
+              "CONSUMER"
+            ]
+          },
+          "account": {
+            "type": "string",
+            "description": "The account the problem was found in"
+          },
+          "stream": {
+            "type": "string",
+            "description": "The stream the problem was found in"
+          },
+          "consumer": {
+            "type": "string",
+            "description": "The consumer the problem was found in"
+          },
+          "error": {
+            "type": "string",
+            "description": "The problem found"
+          }
+        }
+      }
+    }
+  }
+}

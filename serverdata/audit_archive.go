@@ -26,7 +26,7 @@ import (
 // Endpoints whose live counterpart accepts options that the archive cannot
 // satisfy from captured data (e.g. ConnzOptions.FilterSubject, GatewayzOptions.Name,
 // LeafzOptions.Account, JszOptions.Account, AccountzOptions.Account when no per-account
-// snapshot was gathered, HealthzOptions.JSEnabledOnly/JSServerOnly/LeafRemotesConnected/Account/Stream/Consumer)
+// snapshot was gathered, HealthzOptions.JSEnabledOnly/JSServerOnly/LeafRemotesConnected/OperatorsValid/Account/Stream/Consumer)
 // return ErrUnsupportedOption identifying the unsupported fields rather than
 // silently producing partial or incorrect results.
 type AuditArchive struct {
@@ -242,6 +242,9 @@ func (a *AuditArchive) Healthz(opts zmonitor.HealthzOptionsV1, filter server.Eve
 	}
 	if opts.LeafRemotesConnected {
 		fields = append(fields, "leaf-remotes-connected")
+	}
+	if opts.OperatorsValid {
+		fields = append(fields, "operators-valid")
 	}
 	if opts.Account != "" {
 		fields = append(fields, "account")

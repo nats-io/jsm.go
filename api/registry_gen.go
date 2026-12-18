@@ -582,6 +582,69 @@ func (t JSApiConsumerPauseResponse) Schema() ([]byte, error) {
 }
 
 // Validate performs a JSON Schema validation of the configuration
+func (t JSApiConsumerRemovePeerRequest) Validate(v ...validator.StructValidator) (valid bool, errors []string) {
+	if len(v) == 0 || v[0] == nil {
+		return true, nil
+	}
+
+	return v[0].ValidateStruct(t, t.SchemaType())
+}
+
+// SchemaType is the NATS schema type io.nats.jetstream.api.v1.consumer_remove_peer_request
+func (t JSApiConsumerRemovePeerRequest) SchemaType() string {
+	return "io.nats.jetstream.api.v1.consumer_remove_peer_request"
+}
+
+// SchemaID is the url to the JSON Schema for JetStream Consumer Configuration
+func (t JSApiConsumerRemovePeerRequest) SchemaID() string {
+	return "https://raw.githubusercontent.com/nats-io/jsm.go/master/schemas/jetstream/api/v1/consumer_remove_peer_request.json"
+}
+
+// Schema is a JSON Schema document for the JetStream Consumer Configuration
+func (t JSApiConsumerRemovePeerRequest) Schema() ([]byte, error) {
+	return scfs.Load("jetstream/api/v1/consumer_remove_peer_request.json")
+}
+
+// ApiSubjectPattern returns the NATS subject for the API request subject, may include NATS Subject wildcards
+func (t JSApiConsumerRemovePeerRequest) ApiSubjectPattern() (string, error) {
+	return JSApiConsumerRemovePeer, nil
+}
+
+// ApiSubjectFormat returns the NATS subject for the API request subject usable with Sprintf()
+func (t JSApiConsumerRemovePeerRequest) ApiSubjectFormat() (string, error) {
+	return JSApiConsumerRemovePeerT, nil
+}
+
+// ApiSubjectPrefix returns the NATS subject for the API request subject that prefixes any patterns or stream/consumer specific names
+func (t JSApiConsumerRemovePeerRequest) ApiSubjectPrefix() (string, error) {
+	return JSApiConsumerRemovePeerPrefix, nil
+}
+
+// Validate performs a JSON Schema validation of the configuration
+func (t JSApiConsumerRemovePeerResponse) Validate(v ...validator.StructValidator) (valid bool, errors []string) {
+	if len(v) == 0 || v[0] == nil {
+		return true, nil
+	}
+
+	return v[0].ValidateStruct(t, t.SchemaType())
+}
+
+// SchemaType is the NATS schema type io.nats.jetstream.api.v1.consumer_remove_peer_response
+func (t JSApiConsumerRemovePeerResponse) SchemaType() string {
+	return "io.nats.jetstream.api.v1.consumer_remove_peer_response"
+}
+
+// SchemaID is the url to the JSON Schema for JetStream Consumer Configuration
+func (t JSApiConsumerRemovePeerResponse) SchemaID() string {
+	return "https://raw.githubusercontent.com/nats-io/jsm.go/master/schemas/jetstream/api/v1/consumer_remove_peer_response.json"
+}
+
+// Schema is a JSON Schema document for the JetStream Consumer Configuration
+func (t JSApiConsumerRemovePeerResponse) Schema() ([]byte, error) {
+	return scfs.Load("jetstream/api/v1/consumer_remove_peer_response.json")
+}
+
+// Validate performs a JSON Schema validation of the configuration
 func (t JSApiConsumerResetRequest) Validate(v ...validator.StructValidator) (valid bool, errors []string) {
 	if len(v) == 0 || v[0] == nil {
 		return true, nil

@@ -849,6 +849,7 @@ func TestArchiveUnsupportedHealthzOptions(t *testing.T) {
 		{"js-server-only", zmonitor.HealthzOptionsV1{JSServerOnly: true}},
 		{"js-meta-only", zmonitor.HealthzOptionsV1{JSMetaOnly: true}},
 		{"leaf-remotes-connected", zmonitor.HealthzOptionsV1{LeafRemotesConnected: true}},
+		{"operators-valid", zmonitor.HealthzOptionsV1{OperatorsValid: true}},
 		{"account", zmonitor.HealthzOptionsV1{Account: "a"}},
 		{"stream", zmonitor.HealthzOptionsV1{Stream: "s"}},
 		{"consumer", zmonitor.HealthzOptionsV1{Consumer: "c"}},

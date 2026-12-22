@@ -87,76 +87,52 @@ func (s *Live) Profilez(opts server.ProfilezEventOptions) ([]*ProfilezResponse, 
 	return unmarshalResponses[ProfilezResponse](s, opts, "$SYS.REQ.SERVER.PING.PROFILEZ")
 }
 
+// EachConnz passes every page of connections from all servers to handle. Limit sets the page size, Offset is not
+// supported and Sort must be cid or start so pages stay in the same order between requests.
+func (s *Live) EachConnz(opts server.ConnzEventOptions, handle func(*server.ServerAPIConnzResponse) error) error {
+	if fields := connzPagingFields(opts.ConnzOptions); len(fields) > 0 {
+		return unsupportedPaging("eachconnz", fields...)
+	}
+	return connzPager(opts).each(s, handle)
+}
+
+// EachSubsz passes every page of subscriptions from all servers to handle. Limit sets the page size, Offset is not
+// supported and Subscriptions is always enabled.
+func (s *Live) EachSubsz(opts server.SubszEventOptions, handle func(*server.ServerAPISubszResponse) error) error {
+	if opts.Offset != 0 {
+		return unsupportedPaging("eachsubsz", "offset")
+	}
+	return subszPager(opts).each(s, handle)
+}
+
+// EachJsz passes every page of JetStream account details from all servers to handle. Limit sets the page size,
+// Offset is not supported and Accounts is always enabled.
+func (s *Live) EachJsz(opts server.JszEventOptions, handle func(*server.ServerAPIJszResponse) error) error {
+	if opts.Offset != 0 {
+		return unsupportedPaging("eachjsz", "offset")
+	}
+	return jszPager(opts).each(s, handle)
+}
+
 // CollectAccounts gathers account-level JetStream metadata from all servers
 func (s *Live) CollectAccounts() ([]*AccountDetail, error) {
-	const pageLimit = 1024
-
-	baseOpts := server.JszEventOptions{
+	opts := server.JszEventOptions{
 		JSzOptions: server.JSzOptions{
-			Accounts: true,
 			Streams:  true,
 			Consumer: true,
 			Config:   true,
-			Limit:    pageLimit,
 		},
 	}
 
-	initialResponses, err := s.Jsz(baseOpts)
-	if err != nil && len(initialResponses) == 0 {
-		return nil, err
-	}
-
 	accounts := accountCollector{}
-
-	// JSZ Limit/Offset is per-server pagination, so follow-ups must address one
-	// server at a time. Server IDs are globally unique; server names are not
-	// (super-clusters, leaf nodes, and JetStream domains can repeat names).
-	// Keying by ID and using $SYS.REQ.SERVER.<ID>.JSZ avoids losing accounts
-	// from servers that share a name with another server in the deployment.
-	offsets := map[string]int{}
-	for _, resp := range initialResponses {
-		if resp.Data == nil || resp.Server == nil {
-			continue
+	err := s.EachJsz(opts, func(resp *server.ServerAPIJszResponse) error {
+		if resp.Data != nil && resp.Server != nil {
+			accounts.add(resp.Data.Config.Domain, resp.Data.AccountDetails)
 		}
-		accounts.add(resp.Data.Config.Domain, resp.Data.AccountDetails)
-		if len(resp.Data.AccountDetails) == pageLimit && resp.Server.ID != "" {
-			offsets[resp.Server.ID] = pageLimit
-		}
-	}
-
-	for len(offsets) > 0 {
-		for serverID, offset := range offsets {
-			opts := baseOpts
-			opts.Offset = offset
-
-			subj := fmt.Sprintf("$SYS.REQ.SERVER.%s.JSZ", serverID)
-			raw, err := s.reqFn(opts, subj, 1, s.nc)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", subj, err)
-			}
-
-			if len(raw) == 0 {
-				delete(offsets, serverID)
-				continue
-			}
-
-			jsz := &server.ServerAPIJszResponse{}
-			if err := json.Unmarshal(raw[0], jsz); err != nil {
-				return nil, fmt.Errorf("unmarshal %s response: %w", subj, err)
-			}
-			if jsz.Data == nil {
-				delete(offsets, serverID)
-				continue
-			}
-
-			accounts.add(jsz.Data.Config.Domain, jsz.Data.AccountDetails)
-
-			if len(jsz.Data.AccountDetails) == pageLimit {
-				offsets[serverID] += pageLimit
-			} else {
-				delete(offsets, serverID)
-			}
-		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return accounts.sorted(), nil

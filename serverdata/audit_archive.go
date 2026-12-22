@@ -3,6 +3,7 @@ package serverdata
 import (
 	"archive/zip"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -66,6 +67,10 @@ func unsupported(method string, fields ...string) error {
 	return fmt.Errorf("%w for archive %s: %s", ErrUnsupportedOption, method, strings.Join(fields, ", "))
 }
 
+// errCallbackFailed ends an archive walk in place of the callback's own error, so the iterators cannot mistake it
+// for a missing artifact.
+var errCallbackFailed = errors.New("archive callback failed")
+
 // Connz builds and filters a Connz response from the archive
 func (a *AuditArchive) Connz(opts server.ConnzEventOptions) ([]*server.ServerAPIConnzResponse, error) {
 	var fields []string
@@ -88,16 +93,74 @@ func (a *AuditArchive) Connz(opts server.ConnzEventOptions) ([]*server.ServerAPI
 	seen := map[string]*server.ServerAPIConnzResponse{}
 	var results []*server.ServerAPIConnzResponse
 
+	err := a.walkConnz(&opts.EventFilterOptions, func(cz *server.ServerAPIConnzResponse) error {
+		key := cz.Server.ID
+		if base, ok := seen[key]; ok {
+			base.Data.Conns = append(base.Data.Conns, cz.Data.Conns...)
+			base.Data.NumConns = len(base.Data.Conns)
+			if cz.Data.Offset == 0 {
+				base.Data.Total += cz.Data.Total
+			}
+		} else {
+			seen[key] = cz
+			results = append(results, cz)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return results, nil
+}
+
+// EachConnz passes every gathered page of connections to handle. The archive stores connections per account, so each
+// page holds one account on one server. Limit is ignored since pages are read as they were gathered.
+func (a *AuditArchive) EachConnz(opts server.ConnzEventOptions, handle func(*server.ServerAPIConnzResponse) error) error {
+	fields := connzPagingFields(opts.ConnzOptions)
+	if opts.Account != "" {
+		fields = append(fields, "account")
+	}
+	if opts.FilterSubject != "" {
+		fields = append(fields, "filter_subject")
+	}
+	if opts.User != "" {
+		fields = append(fields, "user")
+	}
+	if opts.State != 0 {
+		fields = append(fields, "state")
+	}
+	if opts.CID != 0 {
+		fields = append(fields, "cid")
+	}
+	if opts.MQTTClient != "" {
+		fields = append(fields, "mqtt_client")
+	}
+	if opts.Username {
+		fields = append(fields, "username")
+	}
+	if opts.Subscriptions {
+		fields = append(fields, "subscriptions")
+	}
+	if opts.SubscriptionsDetail {
+		fields = append(fields, "subscriptions_detail")
+	}
+	if len(fields) > 0 {
+		return unsupported("eachconnz", fields...)
+	}
+
+	return a.walkConnz(&opts.EventFilterOptions, handle)
+}
+
+func (a *AuditArchive) walkConnz(filter *server.EventFilterOptions, fn func(*server.ServerAPIConnzResponse) error) error {
+	var fnErr error
 	for _, accountName := range a.reader.AccountNames() {
 		tags := []*archive.Tag{
 			archive.TagAccount(accountName),
 			archive.TagAccountConnections(),
 		}
 		err := archive.ForEachTaggedArtifact(a.reader, tags, func(cz *server.ServerAPIConnzResponse) error {
-			if !matchesFilter(cz.Server, &opts.EventFilterOptions) {
-				return nil
-			}
-			if cz.Server == nil || cz.Data == nil {
+			if cz.Server == nil || cz.Data == nil || !matchesFilter(cz.Server, filter) {
 				return nil
 			}
 			for _, conn := range cz.Data.Conns {
@@ -105,25 +168,21 @@ func (a *AuditArchive) Connz(opts server.ConnzEventOptions) ([]*server.ServerAPI
 					conn.Account = accountName
 				}
 			}
-			key := cz.Server.ID
-			if base, ok := seen[key]; ok {
-				base.Data.Conns = append(base.Data.Conns, cz.Data.Conns...)
-				base.Data.NumConns = len(base.Data.Conns)
-				if cz.Data.Offset == 0 {
-					base.Data.Total += cz.Data.Total
-				}
-			} else {
-				seen[key] = cz
-				results = append(results, cz)
+			if err := fn(cz); err != nil {
+				fnErr = err
+				return errCallbackFailed
 			}
 			return nil
 		})
+		if fnErr != nil {
+			return fnErr
+		}
 		if err != nil && err != archive.ErrNoMatches {
-			return nil, err
+			return err
 		}
 	}
 
-	return results, nil
+	return nil
 }
 
 // Routez builds and filters a Routez response from the archive
@@ -180,24 +239,58 @@ func (a *AuditArchive) Subsz(opts server.SubszEventOptions) ([]*server.ServerAPI
 	seen := map[clusterServer]*server.ServerAPISubszResponse{}
 	var results []*server.ServerAPISubszResponse
 
+	err := a.walkSubsz(&opts.EventFilterOptions, func(cluster archive.ClusterRef, serverName string, sz *server.ServerAPISubszResponse) error {
+		key := clusterServer{cluster, serverName}
+		if base, ok := seen[key]; ok {
+			base.Data.Subs = append(base.Data.Subs, sz.Data.Subs...)
+		} else {
+			seen[key] = sz
+			results = append(results, sz)
+		}
+		return nil
+	})
+	return results, err
+}
+
+// EachSubsz passes every gathered page of subscriptions to handle. Limit is ignored since pages are read as they were
+// gathered.
+func (a *AuditArchive) EachSubsz(opts server.SubszEventOptions, handle func(*server.ServerAPISubszResponse) error) error {
+	var fields []string
+	if opts.Offset != 0 {
+		fields = append(fields, "offset")
+	}
+	if opts.Account != "" {
+		fields = append(fields, "account")
+	}
+	if opts.Test != "" {
+		fields = append(fields, "test")
+	}
+	if len(fields) > 0 {
+		return unsupported("eachsubsz", fields...)
+	}
+
+	return a.walkSubsz(&opts.EventFilterOptions, func(_ archive.ClusterRef, _ string, sz *server.ServerAPISubszResponse) error {
+		return handle(sz)
+	})
+}
+
+func (a *AuditArchive) walkSubsz(filter *server.EventFilterOptions, fn func(archive.ClusterRef, string, *server.ServerAPISubszResponse) error) error {
+	var fnErr error
 	_, err := archive.EachClusterServerArtifact(a.reader, archive.TagServerSubs(),
 		func(cluster archive.ClusterRef, serverName string, cbError error, sz *server.ServerAPISubszResponse) error {
-			if cbError != nil || !matchesFilter(sz.Server, &opts.EventFilterOptions) {
+			if cbError != nil || sz.Data == nil || !matchesFilter(sz.Server, filter) {
 				return nil
 			}
-			if sz.Data == nil {
-				return nil
-			}
-			key := clusterServer{cluster, serverName}
-			if base, ok := seen[key]; ok {
-				base.Data.Subs = append(base.Data.Subs, sz.Data.Subs...)
-			} else {
-				seen[key] = sz
-				results = append(results, sz)
+			if err := fn(cluster, serverName, sz); err != nil {
+				fnErr = err
+				return errCallbackFailed
 			}
 			return nil
 		})
-	return results, err
+	if fnErr != nil {
+		return fnErr
+	}
+	return err
 }
 
 // Jsz builds and filters a Jsz response from the archive
@@ -209,13 +302,7 @@ func (a *AuditArchive) Jsz(opts server.JszEventOptions) ([]*server.ServerAPIJszR
 	seen := map[clusterServer]*server.ServerAPIJszResponse{}
 	var results []*server.ServerAPIJszResponse
 
-	_, err := a.reader.EachClusterServerJsz(func(cluster archive.ClusterRef, serverName string, cbError error, jsz *server.ServerAPIJszResponse) error {
-		if cbError != nil || !matchesFilter(jsz.Server, &opts.EventFilterOptions) {
-			return nil
-		}
-		if jsz.Data == nil {
-			return nil
-		}
+	err := a.walkJsz(&opts.EventFilterOptions, func(cluster archive.ClusterRef, serverName string, jsz *server.ServerAPIJszResponse) error {
 		key := clusterServer{cluster, serverName}
 		if base, ok := seen[key]; ok {
 			base.Data.AccountDetails = append(base.Data.AccountDetails, jsz.Data.AccountDetails...)
@@ -226,6 +313,58 @@ func (a *AuditArchive) Jsz(opts server.JszEventOptions) ([]*server.ServerAPIJszR
 		return nil
 	})
 	return results, err
+}
+
+// EachJsz passes every gathered page of JetStream account details to handle. Limit is ignored since pages are read
+// as they were gathered.
+func (a *AuditArchive) EachJsz(opts server.JszEventOptions, handle func(*server.ServerAPIJszResponse) error) error {
+	var fields []string
+	if opts.Offset != 0 {
+		fields = append(fields, "offset")
+	}
+	if opts.Account != "" {
+		fields = append(fields, "account")
+	}
+	if opts.LeaderOnly {
+		fields = append(fields, "leader_only")
+	}
+	if opts.StreamLeaderOnly {
+		fields = append(fields, "stream_leader_only")
+	}
+	if opts.Consumer {
+		fields = append(fields, "consumer")
+	}
+	if opts.DirectConsumer {
+		fields = append(fields, "direct_consumer")
+	}
+	if opts.RaftGroups {
+		fields = append(fields, "raft_groups")
+	}
+	if len(fields) > 0 {
+		return unsupported("eachjsz", fields...)
+	}
+
+	return a.walkJsz(&opts.EventFilterOptions, func(_ archive.ClusterRef, _ string, jsz *server.ServerAPIJszResponse) error {
+		return handle(jsz)
+	})
+}
+
+func (a *AuditArchive) walkJsz(filter *server.EventFilterOptions, fn func(archive.ClusterRef, string, *server.ServerAPIJszResponse) error) error {
+	var fnErr error
+	_, err := a.reader.EachClusterServerJsz(func(cluster archive.ClusterRef, serverName string, cbError error, jsz *server.ServerAPIJszResponse) error {
+		if cbError != nil || jsz.Data == nil || !matchesFilter(jsz.Server, filter) {
+			return nil
+		}
+		if err := fn(cluster, serverName, jsz); err != nil {
+			fnErr = err
+			return errCallbackFailed
+		}
+		return nil
+	})
+	if fnErr != nil {
+		return fnErr
+	}
+	return err
 }
 
 // Healthz builds and filters a Healthz response from the archive

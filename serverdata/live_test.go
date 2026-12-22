@@ -3,6 +3,7 @@ package serverdata
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/nats-io/jsm.go/api/server/zmonitor"
@@ -381,6 +382,31 @@ func TestServerCollectAccountsPaging(t *testing.T) {
 	}
 	if (*calls)[1].waitFor != 1 {
 		t.Errorf("expected waitFor=1 for paging request, got %d", (*calls)[1].waitFor)
+	}
+}
+
+func TestServerCollectAccountsPagingNoResponse(t *testing.T) {
+	details := make([]*server.AccountDetail, 1024)
+	for i := range details {
+		details[i] = &server.AccountDetail{Name: fmt.Sprintf("acct-%04d", i)}
+	}
+	initialResp := &server.ServerAPIJszResponse{
+		Server: &server.ServerInfo{Name: "srv-1", ID: "NABC"},
+		Data:   &server.JSInfo{AccountDetails: details},
+	}
+
+	seq, _ := mockReqFnSequenceWithCalls([]mockResponse{
+		{data: [][]byte{mustMarshal(t, initialResp)}},
+		{data: nil},
+	})
+	src := newLiveT(t, nil, seq, 1)
+
+	accounts, err := src.CollectAccounts()
+	if err == nil {
+		t.Fatalf("expected an error, got %d accounts", len(accounts))
+	}
+	if !strings.Contains(err.Error(), "no JSZ response from server srv-1 (NABC) at offset 1024") {
+		t.Errorf("unexpected error: %v", err)
 	}
 }
 

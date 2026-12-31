@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/choria-io/fisk v0.9.1
 	github.com/dustin/go-humanize v1.1.0
-	github.com/expr-lang/expr v1.17.8
+	github.com/expr-lang/expr v1.18.2
 	github.com/google/go-cmp v0.7.0
 	github.com/jedib0t/go-pretty/v6 v6.9.2
 	github.com/klauspost/compress v1.21.0
